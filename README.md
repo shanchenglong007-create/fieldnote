@@ -67,25 +67,35 @@ Fieldnote uses Solana for the reads a due-diligence note needs, and for an optio
 3. **Wallet.** A Phantom, Solflare, or other Wallet Standard wallet can connect. Fieldnote derives the associated token address for SPL Token and Token-2022 and reads those accounts with `getMultipleAccounts`. A missing account is reported as missing, not as a balance of zero. USD value, when both numbers exist, is the balance times the CoinGecko price already in the memo.
 4. **Read receipt.** The wallet may `signMessage` over a short text of the memo’s headline figures. The server checks the ed25519 signature. Nothing is submitted to the network.
 
+## Demo
+
+A 38-second walkthrough of the desk and a live BONK memo: https://youtu.be/q0z-YChAIIk (unlisted).
+
 ## Screenshots
 
 The desk, before a run:
 
 ![Fieldnote desk](docs/screenshots/desk.png)
 
-A run against a real BONK mint. Without `COINGECKO_API_KEY` the agent stops and names the missing variable. It does not invent a price:
+A live run against the BONK mint, with `COINGECKO_API_KEY` set. The memo is footnoted; every figure comes from a source call:
 
-![Missing key stops the memo](docs/screenshots/missing-key.png)
+![BONK memo](docs/screenshots/memo-top.png)
+
+Flags, liquidity, and the start of the price history:
+
+![BONK flags and liquidity](docs/screenshots/memo-security.png)
 
 The wallet dialog. Connecting is optional and does not approve a transfer:
 
 ![Connect a Solana wallet](docs/screenshots/wallet.png)
 
+Without the key, the same BONK button stops and names the missing variable. It does not invent a price:
+
+![Missing key stops the memo](docs/screenshots/missing-key.png)
+
 The same desk on a narrow screen:
 
 ![Fieldnote on a phone-width screen](docs/screenshots/mobile.png)
-
-With a key in `.env`, the same BONK button continues through the trace into the footnoted memo: price history, the two liquidity figures, holders, the mint-account cross-check, and category peers. Download markdown from the source appendix.
 
 ## What this does not do
 
