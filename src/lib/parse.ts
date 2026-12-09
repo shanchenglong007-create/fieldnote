@@ -168,6 +168,7 @@ function poolFromItem(
   }
   const volume = asRecord(attributes.volume_usd);
   const change = asRecord(attributes.price_change_percentage);
+  const tx24h = asRecord(asRecord(attributes.transactions)?.h24);
   return {
     address: asString(attributes.address) ?? "",
     name: asString(attributes.name) ?? "Pool name not returned",
@@ -180,6 +181,9 @@ function poolFromItem(
       parseNum(change?.h24) ?? parseNum(attributes.h24_price_change_percentage),
     priceUsd: parseNum(attributes.base_token_price_usd) ?? parseNum(attributes.token_price_usd),
     fdvUsd: parseNum(attributes.fdv_usd),
+    poolCreatedAt: asString(attributes.pool_created_at),
+    buys24h: parseNum(tx24h?.buys),
+    sells24h: parseNum(tx24h?.sells),
   };
 }
 

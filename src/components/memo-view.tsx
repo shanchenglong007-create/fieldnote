@@ -96,6 +96,56 @@ export function MemoView({
       </section>
 
       <section className="mt-8">
+        <h3 className="font-heading text-2xl">Trend score</h3>
+        {memo.trend ? (
+          <>
+            <p className="mt-3 text-sm leading-6">
+              <span className="font-mono text-lg">
+                {memo.trend.score}/100
+              </span>{" "}
+              — {memo.trend.verdict}
+              {memo.trendSourceId ? (
+                <Footnote id={memo.trendSourceId} sources={memo.sources} />
+              ) : null}
+            </p>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+              Trend: {memo.trend.trend}
+              {memo.trend.ema20 != null && memo.trend.ema60 != null
+                ? ` (EMA20 ${memo.trend.ema20.toLocaleString("en-US", { maximumFractionDigits: 6 })} vs EMA60 ${memo.trend.ema60.toLocaleString("en-US", { maximumFractionDigits: 6 })}, ${memo.trend.closesUsed} hourly closes)`
+                : ` (${memo.trend.closesUsed} hourly closes)`}
+              . Volume vs 20h average:{" "}
+              {memo.trend.volumeRatio == null
+                ? "not returned"
+                : `${memo.trend.volumeRatio.toFixed(2)}x, ${memo.trend.volumeConfirmed ? "confirmed (≥ 1.2x)" : "not confirmed (< 1.2x)"}`}
+              . The trend is the top pool&apos;s price series, not necessarily the
+              token&apos;s own USD price.
+            </p>
+            <ul className="mt-3 space-y-2 text-sm leading-6">
+              {memo.trend.reasons.map((reason) => (
+                <li key={`${reason.label}-${reason.delta}`}>
+                  <span className="font-medium">{reason.label}</span>{" "}
+                  <span className="font-mono text-xs">
+                    ({reason.delta >= 0 ? `+${reason.delta}` : reason.delta})
+                  </span>
+                  : {reason.detail}
+                </li>
+              ))}
+            </ul>
+            {memo.trend.unknown.length > 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Unknown (capped the score at 79): {memo.trend.unknown.join(", ")}. Unknown
+                means the check could not run — it does not mean safe.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+            Trend was not scored — the top pool returned no hourly OHLCV.
+          </p>
+        )}
+      </section>
+
+      <section className="mt-8">
         <h3 className="font-heading text-2xl">Price and liquidity</h3>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <Fact label="Price" cited={memo.price} sources={memo.sources} />

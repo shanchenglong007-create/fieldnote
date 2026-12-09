@@ -176,8 +176,10 @@ export function Desk() {
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
             Paste a mint or a ticker. Fieldnote reads CoinGecko and the Solana mint account, then
-            writes a short note in which every figure is footnoted. It does not trade, sign swaps,
-            or move funds.
+            writes a short note in which every figure is footnoted, plus a 0–100 trend score from
+            hourly EMA20/EMA60 and volume. It does not trade, sign swaps, or move funds. Without
+            a CoinGecko key it uses the free GeckoTerminal path; with a Pro key it uses the full
+            CoinGecko API.
           </p>
         </section>
 
@@ -229,7 +231,7 @@ export function Desk() {
         ) : null}
 
         {!memo && !busy && !error ? (
-          <section className="mt-12 grid gap-6 border-t border-border pt-8 sm:grid-cols-3">
+          <section className="mt-12 grid gap-6 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-4">
             <Method
               title="Price and liquidity"
               body="Daily candles, token-only reserve, and pool reserve are kept as separate figures, each tied to the call that returned it."
@@ -240,7 +242,11 @@ export function Desk() {
             />
             <Method
               title="Nothing filled in"
-              body="If a source omits a number, the memo says “not returned”. It does not substitute zero, a guess, or a model."
+              body="If a source omits a number, the memo says “not returned”. It does not substitute zero, a guess, or a model. Sections that need a Pro key are marked, not faked, in no-key mode."
+            />
+            <Method
+              title="Trend score"
+              body="Hourly EMA20/EMA60 plus volume against its 20-hour average, scored 0–100 with every deduction explained. Unknown caps the score at 79; a confirmed honeypot caps it at 20."
             />
           </section>
         ) : null}

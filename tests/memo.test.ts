@@ -9,6 +9,7 @@ import { formatUsd, sharePercent } from "../src/lib/format.ts";
 import { buildMemo } from "../src/lib/memo.ts";
 import { parseMintAccount } from "../src/lib/parse.ts";
 import { buildReceiptMessage } from "../src/lib/receipt.ts";
+import { buildTrendScore } from "../src/lib/trend.ts";
 import type { Dossier, Source, ToolResult } from "../src/lib/types.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -92,6 +93,7 @@ function dossier(overrides: Partial<Dossier> = {}): Dossier {
     ]),
     category: null,
     peers: null,
+    trend: tool("s13", "/ohlcv/hour", null),
     mintAccount: tool("s1", "rpc getAccountInfo", {
       program: "spl-token",
       programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
@@ -306,6 +308,30 @@ test("the read receipt names the mint and does not invent a price", () => {
   assert.match(message, /price: not returned/);
   assert.match(message, /does not move tokens/);
   assert.doesNotMatch(message, /undefined/);
+});
+
+test("the memo carries the trend score when the dossier has one", () => {
+  const trend = buildTrendScore(
+    Array.from({ length: 100 }, (_, i) => 1 + i * 0.001),
+    new Array(100).fill(10),
+    {
+      liquidityUsd: 2_000_000,
+      poolAgeDays: 120,
+      mintAuthority: false,
+      freezeAuthority: false,
+      top10Share: 0.2,
+      holdersCount: 20_000,
+      sellRatio: 0.4,
+      volume24hUsd: 500_000,
+      priceChange24hPct: 2,
+      isHoneypot: false,
+    },
+  );
+  const memo = buildMemo(dossier({ trend: tool("s13", "/ohlcv/hour", trend) }));
+  assert.equal(memo.trend?.score, 100);
+  assert.match(memo.trend?.verdict ?? "", /PASS/);
+  assert.match(memo.summary, /Trend score 100\/100/);
+  assert.equal(memo.trendSourceId, "s13");
 });
 
 test("the repo does not contain a CoinGecko key and the client calls the Pro API", () => {

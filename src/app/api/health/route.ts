@@ -13,6 +13,8 @@ export async function GET() {
   return Response.json(
     {
       coingeckoKey: Boolean(process.env.COINGECKO_API_KEY),
+      coingeckoMode: process.env.COINGECKO_API_KEY ? "pro" : "geckoterminal",
+      trendScoring: true,
       solanaRpcHost: rpcHost,
     },
     { headers: { "cache-control": "no-store" } },

@@ -25,4 +25,6 @@ export const RULE_TEXT = [
   `Flag when CoinGecko reports is_honeypot true, or a developer holding above ${RULES.developerHoldingPct}%.`,
   `A GT score below ${RULES.lowGtScore} is noted with the number CoinGecko returned. The score is not treated as a pass or a fail on its own.`,
   "A field a source did not return is written as “not returned”. It is never filled with zero.",
+  "Trend score starts at 100: EMA20 above EMA60 with volume at least 1.2x the 20-hour average adds 5; a downtrend deducts 10; a confirmed honeypot caps the score at 20.",
+  "A field a source did not return caps the trend score at 79. Unknown is not treated as safe.",
 ];

@@ -1,5 +1,6 @@
 import { WRAPPED_SOL_MINT } from "./constants";
 import { cgGet, CoinGeckoRequestError } from "./coingecko";
+import { gtSearchPools, GeckoTerminalRequestError } from "./geckoterminal";
 import { parseCoinPlatform, parseSearchCoins } from "./parse";
 import { isSolanaAddress, readMintAccount } from "./solana";
 import type { Candidate, ResolveResult } from "./types";
@@ -9,14 +10,10 @@ export async function resolveQuery(rawQuery: string): Promise<ResolveResult> {
   if (!query || query.length > 120) {
     return { kind: "error", message: "Enter a Solana mint address or a ticker." };
   }
-  if (!process.env.COINGECKO_API_KEY && !isSolanaAddress(query)) {
-    return {
-      kind: "error",
-      message:
-        "COINGECKO_API_KEY is not set. Copy .env.example to .env, add your CoinGecko Pro key, and restart the dev server.",
-    };
-  }
   if (isSolanaAddress(query)) return resolveMint(query);
+  // No key: resolve a ticker through GeckoTerminal pool search instead
+  // of CoinGecko search. A mint address never needed a key.
+  if (!process.env.COINGECKO_API_KEY) return resolveTickerFallback(query);
 
   try {
     const search = await cgGet("search", "/search", { query });
@@ -98,6 +95,56 @@ export async function resolveQuery(rawQuery: string): Promise<ResolveResult> {
   }
 }
 
+/** Ticker resolve without a key: GeckoTerminal pool search on Solana. */
+async function resolveTickerFallback(query: string): Promise<ResolveResult> {
+  let hits;
+  try {
+    hits = await gtSearchPools(query);
+  } catch (error) {
+    return { kind: "error", message: messageFrom(error) };
+  }
+  const candidates: Candidate[] = hits.map((hit) => ({
+    mint: hit.mint,
+    name: hit.name,
+    symbol: hit.symbol,
+    coinId: null,
+    marketCapRank: null,
+  }));
+  const exact = candidates.filter((item) => item.symbol.toLowerCase() === query.toLowerCase());
+  if (exact.length === 1) {
+    const [chosen] = exact;
+    if (!chosen) return { kind: "error", message: "No Solana token matched that ticker." };
+    return {
+      kind: "mint",
+      query,
+      mint: chosen.mint,
+      name: chosen.name,
+      symbol: chosen.symbol,
+      note: `“${query}” matched ${chosen.name} in GeckoTerminal search (no-key mode).`,
+      alternatives: candidates.filter((item) => item.mint !== chosen.mint),
+    };
+  }
+  if (exact.length > 1) return { kind: "choose", query, candidates: exact };
+  if (candidates.length === 1) {
+    const [only] = candidates;
+    if (!only) return { kind: "error", message: "No Solana token matched that ticker." };
+    return {
+      kind: "mint",
+      query,
+      mint: only.mint,
+      name: only.name,
+      symbol: only.symbol,
+      note: `“${query}” matched one Solana listing, ${only.name}, in GeckoTerminal search (no-key mode).`,
+      alternatives: [],
+    };
+  }
+  if (candidates.length > 1) return { kind: "choose", query, candidates };
+  return {
+    kind: "error",
+    message: `GeckoTerminal search did not return a Solana pool for “${query}”. Paste the mint address instead.`,
+  };
+}
+
 async function resolveMint(mint: string): Promise<ResolveResult> {
   const read = await readMintAccount("resolve-mint", mint);
   if (!read.account) {
@@ -116,5 +163,6 @@ async function resolveMint(mint: string): Promise<ResolveResult> {
 
 function messageFrom(error: unknown): string {
   if (error instanceof CoinGeckoRequestError) return error.message;
+  if (error instanceof GeckoTerminalRequestError) return error.message;
   return "The ticker could not be resolved.";
 }

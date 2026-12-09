@@ -92,6 +92,10 @@ export type PoolView = {
   priceChange24h: number | null;
   priceUsd: number | null;
   fdvUsd: number | null;
+  /** GeckoTerminal / Pro pool_created_at; null when the call did not return it. */
+  poolCreatedAt: string | null;
+  buys24h: number | null;
+  sells24h: number | null;
 };
 
 export type CoinPeer = {
@@ -147,6 +151,21 @@ export type Flag = {
   sourceIds: string[];
 };
 
+export type TrendScore = {
+  score: number;
+  verdict: string;
+  reasons: { label: string; delta: number; detail: string }[];
+  unknown: string[];
+  incomplete: boolean;
+  established: boolean;
+  trend: "up" | "down" | "flat" | "unknown";
+  ema20: number | null;
+  ema60: number | null;
+  closesUsed: number;
+  volumeRatio: number | null;
+  volumeConfirmed: boolean | null;
+};
+
 export type SecurityRow = {
   check: string;
   coingecko: string;
@@ -166,6 +185,8 @@ export type Memo = {
   descriptionCaveat: string | null;
   summary: string;
   flags: Flag[];
+  trend: TrendScore | null;
+  trendSourceId: string | null;
   price: Cited;
   change24h: Cited;
   marketCap: Cited;
@@ -254,6 +275,7 @@ export type Dossier = {
   pools: ToolResult<PoolView[]>;
   category: ToolResult<CategoryResult | null> | null;
   peers: ToolResult<PeerResult | null> | null;
+  trend: ToolResult<TrendScore | null>;
   mintAccount: ToolResult<MintAccount | null>;
   largest: ToolResult<LargestAccount[]>;
 };

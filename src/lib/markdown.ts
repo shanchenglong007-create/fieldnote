@@ -27,6 +27,26 @@ export function memoToMarkdown(memo: Memo): string {
   for (const flag of memo.flags) {
     lines.push(`- **${flag.level}.** ${flag.title}. ${flag.detail}`);
   }
+  lines.push("", "## Trend score", "");
+  if (memo.trend) {
+    lines.push(
+      `Score: **${memo.trend.score}/100 — ${memo.trend.verdict}**`,
+      "",
+      `Trend: ${memo.trend.trend} (EMA20 ${memo.trend.ema20 ?? "not returned"} vs EMA60 ${memo.trend.ema60 ?? "not returned"}, ${memo.trend.closesUsed} hourly closes). Volume vs 20h average: ${memo.trend.volumeRatio == null ? "not returned" : `${memo.trend.volumeRatio.toFixed(2)}x, ${memo.trend.volumeConfirmed ? "confirmed (≥ 1.2x)" : "not confirmed (< 1.2x)"}`}. The trend is the top pool's price series, not necessarily the token's own USD price.`,
+      "",
+    );
+    for (const reason of memo.trend.reasons) {
+      lines.push(`- ${reason.label} (${reason.delta >= 0 ? `+${reason.delta}` : reason.delta}): ${reason.detail}`);
+    }
+    if (memo.trend.unknown.length) {
+      lines.push(
+        `- Unknown (capped the score at 79): ${memo.trend.unknown.join(", ")}. Unknown means the check could not run — it does not mean safe.`,
+      );
+    }
+    lines.push("");
+  } else {
+    lines.push("Trend was not scored.", "");
+  }
   lines.push(
     "",
     "## Price and liquidity",

@@ -48,6 +48,7 @@ function collectSources(dossier: Dossier): Source[] {
   push(dossier.pools);
   push(dossier.category);
   push(dossier.peers);
+  push(dossier.trend);
   push(dossier.largest);
   return sources;
 }
@@ -62,11 +63,14 @@ function pct(value: number | null, sourceId: string): Cited {
 
 function historyProse(dossier: Dossier): string {
   const candles = dossier.ohlcv.data;
+  const fallbackNote = dossier.ohlcv.source.path.includes("geckoterminal")
+    ? " In no-key mode this history is the top pool's daily OHLCV from GeckoTerminal, not the token's own daily series."
+    : "";
   if (!dossier.ohlcv.ok) {
     return `Daily OHLCV was not used. ${dossier.ohlcv.source.error ?? "The call failed."}`;
   }
   if (candles.length < 2) {
-    return `CoinGecko returned ${candles.length} daily candle${candles.length === 1 ? "" : "s"}. A period return was not calculated.`;
+    return `CoinGecko returned ${candles.length} daily candle${candles.length === 1 ? "" : "s"}. A period return was not calculated.${fallbackNote}`;
   }
   const first = candles[0];
   const last = candles[candles.length - 1];
@@ -81,7 +85,7 @@ function historyProse(dossier: Dossier): string {
     first.c === 0
       ? "A percent change was not calculated because the first close was 0."
       : `That is ${formatPct(((last.c - first.c) / first.c) * 100)} from the first close to the last close.`;
-  return `Across ${candles.length} daily candles from ${formatDay(first.t)} to ${formatDay(last.t)}, the close moved from ${formatUsd(first.c)} to ${formatUsd(last.c)}. ${moved} The high was ${formatUsd(high.h)} on ${formatDay(high.t)} and the low was ${formatUsd(low.l)} on ${formatDay(low.t)}. The endpoint skips empty intervals, so this is the set of candles it returned, not a claim about every calendar day.`;
+  return `Across ${candles.length} daily candles from ${formatDay(first.t)} to ${formatDay(last.t)}, the close moved from ${formatUsd(first.c)} to ${formatUsd(last.c)}. ${moved} The high was ${formatUsd(high.h)} on ${formatDay(high.t)} and the low was ${formatUsd(low.l)} on ${formatDay(low.t)}. The endpoint skips empty intervals, so this is the set of candles it returned, not a claim about every calendar day.${fallbackNote}`;
 }
 
 export function buildMemo(dossier: Dossier): Memo {
@@ -95,8 +99,15 @@ export function buildMemo(dossier: Dossier): Memo {
   const poolId = dossier.pools.source.id;
   const holderId = dossier.holders.source.id;
   const largestId = dossier.largest.source.id;
+  // Ranked by 24h volume first, then reserve: a pool can report an absurd
+  // reserve (a junk pool once out-reserved SOL/USDC 400x), while volume is
+  // much harder to fake. Same rule as the sibling Sentry Agent.
   const pools = dossier.pools.ok
-    ? [...dossier.pools.data].sort((a, b) => (b.reserveUsd ?? -1) - (a.reserveUsd ?? -1))
+    ? [...dossier.pools.data].sort(
+        (a, b) =>
+          (b.volume24hUsd ?? -1) - (a.volume24hUsd ?? -1) ||
+          (b.reserveUsd ?? -1) - (a.reserveUsd ?? -1),
+      )
     : [];
   const topPool = pools[0] ?? null;
 
@@ -257,7 +268,8 @@ export function buildMemo(dossier: Dossier): Memo {
 
   const flagCount = flags.filter((flag) => flag.level === "flag").length;
   const who = symbol ?? name ?? "This token";
-  const summary = `${who} on Solana. ${flagCount} rule${flagCount === 1 ? "" : "s"} tripped. ${sources.length} call${sources.length === 1 ? "" : "s"} ${sources.length === 1 ? "is" : "are"} listed in the source appendix. Figures in this note are copied or computed from those calls. A missing field stays “not returned”. This is research, not a recommendation to buy, sell, or hold.`;
+  const trend = dossier.trend.ok ? dossier.trend.data : null;
+  const summary = `${who} on Solana. ${flagCount} rule${flagCount === 1 ? "" : "s"} tripped. ${trend ? `Trend score ${trend.score}/100 (${trend.verdict}). ` : "Trend was not scored. "}${sources.length} call${sources.length === 1 ? "" : "s"} ${sources.length === 1 ? "is" : "are"} listed in the source appendix. Figures in this note are copied or computed from those calls. A missing field stays “not returned”. This is research, not a recommendation to buy, sell, or hold.`;
 
   const descriptionCaveat =
     info?.description == null
@@ -280,6 +292,8 @@ export function buildMemo(dossier: Dossier): Memo {
     descriptionCaveat,
     summary,
     flags,
+    trend,
+    trendSourceId: dossier.trend.source.id,
     price,
     change24h,
     marketCap,
@@ -429,7 +443,7 @@ function poolsProse(dossier: Dossier, topName: string | null): string {
     reserve == null
       ? "Token-only reserve was not returned on the token data call."
       : `Token-only reserve across pools (total_reserve_in_usd) is ${formatUsd(reserve)}. CoinGecko defines that field as the reserve of this token, not both sides of each pair.`;
-  return `${dossier.pools.data.length} pool${dossier.pools.data.length === 1 ? "" : "s"} returned, shown largest reserve_in_usd first. The largest is ${topName ?? "unnamed"}. ${reserveText} Pool rows use each pool's own reserve_in_usd, which includes both tokens.`;
+  return `${dossier.pools.data.length} pool${dossier.pools.data.length === 1 ? "" : "s"} returned, shown largest 24h volume first. The largest is ${topName ?? "unnamed"}. ${reserveText} Pool rows use each pool's own reserve_in_usd, which includes both tokens.`;
 }
 
 function holdersProse(dossier: Dossier): string {
